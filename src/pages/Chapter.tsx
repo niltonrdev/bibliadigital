@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { ListenBar } from "../components/ListenBar";
 import { getBook, nextChapter, prevChapter } from "../lib/bible";
+import { useSpeechState } from "../lib/SpeechProvider";
 import { READERS, type ReaderId } from "../lib/readers";
 import type { Comment, Highlight } from "../lib/types";
 
@@ -34,13 +36,29 @@ export function ChapterPage(props: Props) {
   const [color, setColor] = useState("gold");
   const [comment, setComment] = useState("");
   const [showChapterChat, setShowChapterChat] = useState(false);
+  const { state: speech } = useSpeechState();
+  const pingPresence = props.pingPresence;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-    void props.pingPresence();
-    const t = window.setInterval(() => void props.pingPresence(), 20000);
+    void pingPresence();
+    const t = window.setInterval(() => void pingPresence(), 20000);
     return () => window.clearInterval(t);
-  }, [bookId, chapter, props.pingPresence]);
+  }, [bookId, chapter, pingPresence]);
+
+  const speakingVerse =
+    speech.bookId === Number(bookId) &&
+    speech.chapter === ch &&
+    (speech.status === "listening" || speech.status === "paused")
+      ? speech.currentVerse
+      : null;
+
+  useEffect(() => {
+    if (speakingVerse == null) return;
+    document
+      .getElementById(`verse-${speakingVerse}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [speakingVerse, bookId, chapter]);
 
   const verses = book?.chapters[ch - 1] ?? [];
   const prev = prevChapter(Number(bookId), ch);
@@ -91,7 +109,7 @@ export function ChapterPage(props: Props) {
   const chapterComments = props.comments.filter((c) => c.verse == null);
 
   return (
-    <>
+    <div className="chapter-screen">
       <div className="topbar">
         <Link to={`/livro/${book.id}`} className="btn">
           ← Voltar
@@ -122,7 +140,8 @@ export function ChapterPage(props: Props) {
           return (
             <div
               key={n}
-              className={`verse${selected === n ? " active" : ""}`}
+              id={`verse-${n}`}
+              className={`verse${selected === n ? " active" : ""}${speakingVerse === n ? " speaking" : ""}`}
               style={{ background: bg, fontSize: props.fontSize }}
               onClick={() => {
                 setSelected(n);
@@ -257,6 +276,12 @@ export function ChapterPage(props: Props) {
           </div>
         </div>
       )}
-    </>
+      <ListenBar
+        bookId={book.id}
+        chapter={ch}
+        bookName={book.name}
+        verses={verses}
+      />
+    </div>
   );
 }

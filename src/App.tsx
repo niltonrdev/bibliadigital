@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Nav } from "./components/Nav";
+import { SpeechProvider } from "./lib/SpeechProvider";
 import { useSession } from "./lib/session";
 import { useCoupleData } from "./lib/useCoupleData";
 import { Gate } from "./pages/Gate";
@@ -27,35 +28,37 @@ function LoggedApp({
 }) {
   const data = useCoupleData(reader);
   return (
-    <div className="app">
-      {data.error && <p className="card">{data.error}</p>}
-      <Routes>
-        <Route
-          path="/"
-          element={<Home reads={data.reads} presence={data.presence} me={reader} />}
-        />
-        <Route path="/livro/:bookId" element={<BookPage reads={data.reads} me={reader} />} />
-        <Route
-          path="/livro/:bookId/:chapter"
-          element={<ChapterRoute data={data} reader={reader} fontSize={fontSize} />}
-        />
-        <Route path="/busca" element={<SearchPage />} />
-        <Route
-          path="/plano"
-          element={
-            <PlanPage
-              me={reader}
-              reads={data.reads}
-              days={data.days}
-              planStart={data.planStart}
-            />
-          }
-        />
-        <Route path="/ajustes" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <Nav />
-    </div>
+    <SpeechProvider>
+      <div className="app">
+        {data.error && <p className="card">{data.error}</p>}
+        <Routes>
+          <Route
+            path="/"
+            element={<Home reads={data.reads} presence={data.presence} me={reader} />}
+          />
+          <Route path="/livro/:bookId" element={<BookPage reads={data.reads} me={reader} />} />
+          <Route
+            path="/livro/:bookId/:chapter"
+            element={<ChapterRoute data={data} reader={reader} fontSize={fontSize} />}
+          />
+          <Route path="/busca" element={<SearchPage />} />
+          <Route
+            path="/plano"
+            element={
+              <PlanPage
+                me={reader}
+                reads={data.reads}
+                days={data.days}
+                planStart={data.planStart}
+              />
+            }
+          />
+          <Route path="/ajustes" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <Nav />
+      </div>
+    </SpeechProvider>
   );
 }
 
