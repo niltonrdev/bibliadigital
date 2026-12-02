@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Nav } from "./components/Nav";
 import { SpeechProvider } from "./lib/SpeechProvider";
+import { shouldShowGlobalSyncBanner } from "./lib/remoteErrors";
 import { useSession } from "./lib/session";
 import { useCoupleData } from "./lib/useCoupleData";
 import { Gate } from "./pages/Gate";
@@ -27,10 +28,13 @@ function LoggedApp({
   fontSize: number;
 }) {
   const data = useCoupleData(reader);
+  const location = useLocation();
   return (
     <SpeechProvider>
       <div className="app">
-        {data.error && <p className="card">{data.error}</p>}
+        {shouldShowGlobalSyncBanner(data.error, location.pathname) && (
+          <p className="card">{data.error}</p>
+        )}
         <Routes>
           <Route
             path="/"

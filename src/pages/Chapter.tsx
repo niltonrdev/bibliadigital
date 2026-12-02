@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ListenBar } from "../components/ListenBar";
 import { getBook, nextChapter, prevChapter } from "../lib/bible";
+import { userActionErrorMessage } from "../lib/remoteErrors";
 import { useSpeechState } from "../lib/SpeechProvider";
 import { READERS, type ReaderId } from "../lib/readers";
 import type { Comment, Highlight } from "../lib/types";
@@ -36,6 +37,8 @@ export function ChapterPage(props: Props) {
   const [color, setColor] = useState("gold");
   const [comment, setComment] = useState("");
   const [showChapterChat, setShowChapterChat] = useState(false);
+  const [audioExpanded, setAudioExpanded] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { state: speech } = useSpeechState();
   const pingPresence = props.pingPresence;
 
@@ -76,11 +79,22 @@ export function ChapterPage(props: Props) {
 
   if (!book) return <p>Capítulo não encontrado.</p>;
 
-  async function markAndAdvance() {
-    await props.markRead();
-    if (next) {
-      navigate(`/livro/${next.bookId}/${next.chapter}`);
+  async function runAction(task: () => Promise<void>) {
+    setActionError(null);
+    try {
+      await task();
+    } catch (error) {
+      setActionError(userActionErrorMessage(error));
     }
+  }
+
+  async function markAndAdvance() {
+    await runAction(async () => {
+      await props.markRead();
+      if (next) {
+        navigate(`/livro/${next.bookId}/${next.chapter}`);
+      }
+    });
   }
 
   const arrows = (
@@ -109,7 +123,9 @@ export function ChapterPage(props: Props) {
   const chapterComments = props.comments.filter((c) => c.verse == null);
 
   return (
-    <div className="chapter-screen">
+    <div
+      className={`chapter-screen ${audioExpanded ? "speech-bar-expanded" : "speech-bar-collapsed"}`}
+    >
       <div className="topbar">
         <Link to={`/livro/${book.id}`} className="btn">
           ← Voltar
@@ -158,7 +174,7 @@ export function ChapterPage(props: Props) {
 
       <div className="row" style={{ marginTop: 16 }}>
         {props.readsMine ? (
-          <button className="btn" onClick={() => void props.unmarkRead()}>
+          <button className="btn" onClick={() => void runAction(props.unmarkRead)}>
             Desmarcar capítulo
           </button>
         ) : (
@@ -171,6 +187,11 @@ export function ChapterPage(props: Props) {
         </button>
       </div>
       {arrows}
+      {actionError && selected == null && !showChapterChat && (
+        <p className="action-error" role="alert">
+          {actionError}
+        </p>
+      )}
 
       {selected != null && (
         <div className="sheet">
@@ -203,7 +224,10 @@ export function ChapterPage(props: Props) {
             <button
               className="btn primary"
               onClick={() =>
-                void props.saveHighlight(selected, color, note).then(() => setSelected(null))
+                void runAction(async () => {
+                  await props.saveHighlight(selected, color, note);
+                  setSelected(null);
+                })
               }
             >
               Salvar marca
@@ -230,13 +254,20 @@ export function ChapterPage(props: Props) {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
             />
+            {actionError && (
+              <p className="action-error" role="alert">
+                {actionError}
+              </p>
+            )}
             <button
               className="btn"
               style={{ marginTop: 8 }}
               onClick={() => {
                 if (!comment.trim()) return;
-                void props.addComment(selected, comment.trim());
-                setComment("");
+                void runAction(async () => {
+                  await props.addComment(selected, comment.trim());
+                  setComment("");
+                });
               }}
             >
               Enviar
@@ -259,13 +290,20 @@ export function ChapterPage(props: Props) {
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
+          {actionError && (
+            <p className="action-error" role="alert">
+              {actionError}
+            </p>
+          )}
           <div className="row" style={{ marginTop: 8 }}>
             <button
               className="btn primary"
               onClick={() => {
                 if (!comment.trim()) return;
-                void props.addComment(null, comment.trim());
-                setComment("");
+                void runAction(async () => {
+                  await props.addComment(null, comment.trim());
+                  setComment("");
+                });
               }}
             >
               Enviar
@@ -281,6 +319,8 @@ export function ChapterPage(props: Props) {
         chapter={ch}
         bookName={book.name}
         verses={verses}
+        expanded={audioExpanded}
+        onExpandedChange={setAudioExpanded}
       />
     </div>
   );

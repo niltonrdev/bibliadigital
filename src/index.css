@@ -12,7 +12,9 @@
   --mark-blue: #7eb6ff66;
   --mark-pink: #f3a6c866;
   --nav-h: calc(58px + env(safe-area-inset-bottom));
-  --speech-h: 224px;
+  --speech-collapsed-h: 72px;
+  --speech-expanded-h: 236px;
+  --speech-h: var(--speech-collapsed-h);
   --listen: #2ec4b6;
   --listen-ring: #2ec4b6cc;
   color-scheme: dark;
@@ -197,6 +199,14 @@ h2 { font-size: 1.2rem; margin: 0 0 12px; }
 .chapter-screen {
   padding-bottom: calc(var(--speech-h) + 12px);
 }
+.chapter-screen.speech-bar-collapsed {
+  --speech-h: var(--speech-collapsed-h);
+  padding-bottom: calc(var(--speech-collapsed-h) + 12px);
+}
+.chapter-screen.speech-bar-expanded {
+  --speech-h: var(--speech-expanded-h);
+  padding-bottom: calc(var(--speech-expanded-h) + 12px);
+}
 
 .speech-bar {
   position: fixed;
@@ -209,17 +219,63 @@ h2 { font-size: 1.2rem; margin: 0 0 12px; }
   background: color-mix(in srgb, var(--bg-soft) 94%, transparent);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--line);
-  padding: 10px 12px 8px;
+  padding: 8px 12px;
   display: grid;
   gap: 8px;
   font-family: system-ui, sans-serif;
 }
 
-.speech-bar-status {
+.speech-bar-compact {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.speech-bar-meta {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.speech-bar-meta-book {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.speech-bar-toggle {
+  flex-shrink: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.speech-bar-extras {
+  display: grid;
+  gap: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .speech-dot {
@@ -299,4 +355,15 @@ h2 { font-size: 1.2rem; margin: 0 0 12px; }
 .chapter-nav .btn {
   text-align: center;
   width: 100%;
+}
+
+.action-error {
+  margin: 12px 0 0;
+  color: var(--text);
+  background: color-mix(in srgb, #b42318 16%, var(--bg-soft));
+  border: 1px solid color-mix(in srgb, #b42318 45%, var(--line));
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: system-ui, sans-serif;
+  font-size: 0.92rem;
 }
