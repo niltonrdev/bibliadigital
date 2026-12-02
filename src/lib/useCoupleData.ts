@@ -3,6 +3,22 @@ import { getSupabase } from "./supabase";
 import type { ReaderId } from "./readers";
 import type { ChapterRead, Comment, Highlight, Presence } from "./types";
 import { todayISO } from "./bible";
+import {
+  backgroundSyncErrorMessage,
+  userActionErrorMessage,
+} from "./remoteErrors";
+
+async function throwIfQueryError(error: { message?: string } | null) {
+  if (error) throw error;
+}
+
+async function runUserMutation(task: () => Promise<void>) {
+  try {
+    await task();
+  } catch (error) {
+    throw new Error(userActionErrorMessage(error), { cause: error });
+  }
+}
 
 export function useCoupleData(reader: ReaderId | null) {
   const [reads, setReads] = useState<ChapterRead[]>([]);
@@ -38,53 +54,60 @@ export function useCoupleData(reader: ReaderId | null) {
       if (s.data?.value) setPlanStart(s.data.value);
       setError(null);
     } catch (e) {
-      const err = e as { message?: string; details?: string; hint?: string };
-      setError(
-        [err.message, err.details, err.hint].filter(Boolean).join(" — ") ||
-          "Erro ao carregar dados",
-      );
+      setError(backgroundSyncErrorMessage(e));
     }
   }, []);
 
   useEffect(() => {
     void load();
-    const sb = getSupabase();
-    const channel = sb
-      .channel("couple")
-      .on("postgres_changes", { event: "*", schema: "public", table: "chapter_reads" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "highlights" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "presence" }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "reading_days" }, () => void load())
-      .subscribe();
-    return () => {
-      void sb.removeChannel(channel);
-    };
+    try {
+      const sb = getSupabase();
+      const channel = sb
+        .channel("couple")
+        .on("postgres_changes", { event: "*", schema: "public", table: "chapter_reads" }, () => void load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "highlights" }, () => void load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => void load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "presence" }, () => void load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "reading_days" }, () => void load())
+        .subscribe();
+      return () => {
+        void sb.removeChannel(channel);
+      };
+    } catch {
+      return undefined;
+    }
   }, [load]);
 
   const markRead = async (bookId: number, chapter: number) => {
     if (!reader) return;
-    const sb = getSupabase();
-    await sb.from("chapter_reads").upsert(
-      { reader, book_id: bookId, chapter },
-      { onConflict: "reader,book_id,chapter" },
-    );
-    await sb.from("reading_days").upsert(
-      { reader, day: todayISO() },
-      { onConflict: "reader,day" },
-    );
-    await load();
+    await runUserMutation(async () => {
+      const sb = getSupabase();
+      const read = await sb.from("chapter_reads").upsert(
+        { reader, book_id: bookId, chapter },
+        { onConflict: "reader,book_id,chapter" },
+      );
+      await throwIfQueryError(read.error);
+      const day = await sb.from("reading_days").upsert(
+        { reader, day: todayISO() },
+        { onConflict: "reader,day" },
+      );
+      await throwIfQueryError(day.error);
+      await load();
+    });
   };
 
   const unmarkRead = async (bookId: number, chapter: number) => {
     if (!reader) return;
-    await getSupabase()
-      .from("chapter_reads")
-      .delete()
-      .eq("reader", reader)
-      .eq("book_id", bookId)
-      .eq("chapter", chapter);
-    await load();
+    await runUserMutation(async () => {
+      const res = await getSupabase()
+        .from("chapter_reads")
+        .delete()
+        .eq("reader", reader)
+        .eq("book_id", bookId)
+        .eq("chapter", chapter);
+      await throwIfQueryError(res.error);
+      await load();
+    });
   };
 
   const saveHighlight = async (payload: {
@@ -95,18 +118,21 @@ export function useCoupleData(reader: ReaderId | null) {
     note: string;
   }) => {
     if (!reader) return;
-    await getSupabase().from("highlights").upsert(
-      {
-        reader,
-        book_id: payload.bookId,
-        chapter: payload.chapter,
-        verse: payload.verse,
-        color: payload.color,
-        note: payload.note || null,
-      },
-      { onConflict: "reader,book_id,chapter,verse" },
-    );
-    await load();
+    await runUserMutation(async () => {
+      const res = await getSupabase().from("highlights").upsert(
+        {
+          reader,
+          book_id: payload.bookId,
+          chapter: payload.chapter,
+          verse: payload.verse,
+          color: payload.color,
+          note: payload.note || null,
+        },
+        { onConflict: "reader,book_id,chapter,verse" },
+      );
+      await throwIfQueryError(res.error);
+      await load();
+    });
   };
 
   const addComment = async (payload: {
@@ -116,27 +142,34 @@ export function useCoupleData(reader: ReaderId | null) {
     body: string;
   }) => {
     if (!reader) return;
-    await getSupabase().from("comments").insert({
-      reader,
-      book_id: payload.bookId,
-      chapter: payload.chapter,
-      verse: payload.verse,
-      body: payload.body,
+    await runUserMutation(async () => {
+      const res = await getSupabase().from("comments").insert({
+        reader,
+        book_id: payload.bookId,
+        chapter: payload.chapter,
+        verse: payload.verse,
+        body: payload.body,
+      });
+      await throwIfQueryError(res.error);
+      await load();
     });
-    await load();
   };
 
   const pingPresence = async (bookId: number, chapter: number) => {
     if (!reader) return;
-    await getSupabase().from("presence").upsert(
-      {
-        reader,
-        book_id: bookId,
-        chapter,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "reader" },
-    );
+    try {
+      await getSupabase().from("presence").upsert(
+        {
+          reader,
+          book_id: bookId,
+          chapter,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "reader" },
+      );
+    } catch {
+      // Presença é secundária: falha de rede não deve afetar a leitura.
+    }
   };
 
   return {
