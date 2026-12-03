@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// Cole no Firebase Console: Firestore Database > Rules.
+// Acesso anônimo restrito ao código do casal (o mesmo da tela inicial: 2508).
+// Sem Firebase Auth: o código funciona como chave compartilhada, igual ao app.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function coupleAllowed(code) {
+      return code == '2508';
+    }
+
+    function allowedCollections() {
+      return [
+        'chapter_reads',
+        'highlights',
+        'comments',
+        'presence',
+        'reading_days',
+        'settings'
+      ];
+    }
+
+    function isReader(value) {
+      return value in ['nilton', 'tamires'];
+    }
+
+    function validChapterRead() {
+      return request.resource.data.keys().hasOnly(['reader', 'book_id', 'chapter', 'read_at'])
+        && isReader(request.resource.data.reader)
+        && request.resource.data.book_id is int
+        && request.resource.data.chapter is int
+        && request.resource.data.read_at is string;
+    }
+
+    function validHighlight() {
+      return request.resource.data.keys().hasOnly(['reader', 'book_id', 'chapter', 'verse', 'color', 'note'])
+        && isReader(request.resource.data.reader)
+        && request.resource.data.book_id is int
+        && request.resource.data.chapter is int
+        && request.resource.data.verse is int
+        && request.resource.data.color is string
+        && (request.resource.data.note == null || request.resource.data.note is string);
+    }
+
+    function validComment() {
+      return request.resource.data.keys().hasOnly(['reader', 'book_id', 'chapter', 'verse', 'body', 'created_at'])
+        && isReader(request.resource.data.reader)
+        && request.resource.data.book_id is int
+        && request.resource.data.chapter is int
+        && (request.resource.data.verse == null || request.resource.data.verse is int)
+        && request.resource.data.body is string
+        && request.resource.data.created_at is string;
+    }
+
+    function validPresence() {
+      return request.resource.data.keys().hasOnly(['reader', 'book_id', 'chapter', 'updated_at'])
+        && isReader(request.resource.data.reader)
+        && request.resource.data.book_id is int
+        && request.resource.data.chapter is int
+        && request.resource.data.updated_at is string
+        && docId == request.resource.data.reader;
+    }
+
+    function validReadingDay() {
+      return request.resource.data.keys().hasOnly(['reader', 'day'])
+        && isReader(request.resource.data.reader)
+        && request.resource.data.day is string;
+    }
+
+    function validSettings() {
+      return request.resource.data.keys().hasOnly(['key', 'value'])
+        && request.resource.data.key is string
+        && request.resource.data.value is string
+        && request.resource.data.key == 'plan_start'
+        && docId == 'plan_start';
+    }
+
+    function validWrite(collection) {
+      return (collection == 'chapter_reads' && validChapterRead())
+        || (collection == 'highlights' && validHighlight())
+        || (collection == 'comments' && validComment())
+        || (collection == 'presence' && validPresence())
+        || (collection == 'reading_days' && validReadingDay())
+        || (collection == 'settings' && validSettings());
+    }
+
+    match /couples/{coupleCode}/{collection}/{docId} {
+      allow read, delete: if coupleAllowed(coupleCode)
+        && collection in allowedCollections();
+
+      allow create, update: if coupleAllowed(coupleCode)
+        && collection in allowedCollections()
+        && validWrite(collection);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
