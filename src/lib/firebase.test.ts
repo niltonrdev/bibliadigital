@@ -101,5 +101,15 @@ describe("firestore.rules", () => {
       expect(rules).toContain(name);
     }
     expect(rules).toMatch(/allow read, write: if false/);
+    expect(rules).toContain("function validWrite(collection, docId)");
+    expect(rules).toContain("function validPresence(docId)");
+    expect(rules).toContain("function validSettings(docId)");
+    expect(rules).toContain("validWrite(collection, docId)");
+    expect(rules).toMatch(
+      /\(!\('note' in request\.resource\.data\)[\s\S]*request\.resource\.data\.note is string\)/,
+    );
+    expect(rules).toMatch(
+      /\(!\('verse' in request\.resource\.data\)[\s\S]*request\.resource\.data\.verse is int\)/,
+    );
   });
 });

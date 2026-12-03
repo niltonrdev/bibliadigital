@@ -40,7 +40,9 @@ service cloud.firestore {
         && request.resource.data.chapter is int
         && request.resource.data.verse is int
         && request.resource.data.color is string
-        && (request.resource.data.note == null || request.resource.data.note is string);
+        && (!('note' in request.resource.data)
+          || request.resource.data.note == null
+          || request.resource.data.note is string);
     }
 
     function validComment() {
@@ -48,12 +50,14 @@ service cloud.firestore {
         && isReader(request.resource.data.reader)
         && request.resource.data.book_id is int
         && request.resource.data.chapter is int
-        && (request.resource.data.verse == null || request.resource.data.verse is int)
+        && (!('verse' in request.resource.data)
+          || request.resource.data.verse == null
+          || request.resource.data.verse is int)
         && request.resource.data.body is string
         && request.resource.data.created_at is string;
     }
 
-    function validPresence() {
+    function validPresence(docId) {
       return request.resource.data.keys().hasOnly(['reader', 'book_id', 'chapter', 'updated_at'])
         && isReader(request.resource.data.reader)
         && request.resource.data.book_id is int
@@ -68,7 +72,7 @@ service cloud.firestore {
         && request.resource.data.day is string;
     }
 
-    function validSettings() {
+    function validSettings(docId) {
       return request.resource.data.keys().hasOnly(['key', 'value'])
         && request.resource.data.key is string
         && request.resource.data.value is string
@@ -76,13 +80,13 @@ service cloud.firestore {
         && docId == 'plan_start';
     }
 
-    function validWrite(collection) {
+    function validWrite(collection, docId) {
       return (collection == 'chapter_reads' && validChapterRead())
         || (collection == 'highlights' && validHighlight())
         || (collection == 'comments' && validComment())
-        || (collection == 'presence' && validPresence())
+        || (collection == 'presence' && validPresence(docId))
         || (collection == 'reading_days' && validReadingDay())
-        || (collection == 'settings' && validSettings());
+        || (collection == 'settings' && validSettings(docId));
     }
 
     match /couples/{coupleCode}/{collection}/{docId} {
@@ -91,7 +95,7 @@ service cloud.firestore {
 
       allow create, update: if coupleAllowed(coupleCode)
         && collection in allowedCollections()
-        && validWrite(collection);
+        && validWrite(collection, docId);
     }
 
     match /{document=**} {
