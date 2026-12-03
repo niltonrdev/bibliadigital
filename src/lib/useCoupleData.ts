@@ -125,14 +125,17 @@ export function useCoupleData(reader: ReaderId | null) {
     });
   };
 
-  const pingPresence = async (bookId: number, chapter: number) => {
-    if (!reader) return;
-    try {
-      await upsertPresence(reader, bookId, chapter);
-    } catch {
-      // Presença é secundária: falha de rede não deve afetar a leitura.
-    }
-  };
+  const pingPresence = useCallback(
+    async (bookId: number, chapter: number) => {
+      if (!reader) return;
+      try {
+        await upsertPresence(reader, bookId, chapter);
+      } catch {
+        // Presença é secundária: falha de rede não deve afetar a leitura.
+      }
+    },
+    [reader],
+  );
 
   return {
     reads,

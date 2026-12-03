@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ListenBar } from "../components/ListenBar";
 import { getBook, nextChapter, prevChapter } from "../lib/bible";
@@ -41,13 +41,18 @@ export function ChapterPage(props: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const { state: speech } = useSpeechState();
   const pingPresence = props.pingPresence;
+  const pingPresenceRef = useRef(pingPresence);
+  pingPresenceRef.current = pingPresence;
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    void pingPresence();
-    const t = window.setInterval(() => void pingPresence(), 20000);
+    window.scrollTo({ top: 0 });
+  }, [bookId, chapter]);
+
+  useEffect(() => {
+    void pingPresenceRef.current();
+    const t = window.setInterval(() => void pingPresenceRef.current(), 20000);
     return () => window.clearInterval(t);
-  }, [bookId, chapter, pingPresence]);
+  }, [bookId, chapter]);
 
   const speakingVerse =
     speech.bookId === Number(bookId) &&

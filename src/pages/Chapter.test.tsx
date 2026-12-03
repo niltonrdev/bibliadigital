@@ -56,8 +56,12 @@ afterEach(() => {
 
 const lucas = BOOKS.find((book) => book.name === "Lucas")!;
 
-function renderChapter() {
-  return render(
+function ChapterHarness({
+  pingPresence = async () => {},
+}: {
+  pingPresence?: () => Promise<void>;
+}) {
+  return (
     <MemoryRouter initialEntries={[`/livro/${lucas.id}/1`]}>
       <Routes>
         <Route
@@ -73,13 +77,17 @@ function renderChapter() {
               unmarkRead={async () => {}}
               saveHighlight={async () => {}}
               addComment={async () => {}}
-              pingPresence={async () => {}}
+              pingPresence={pingPresence}
             />
           }
         />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderChapter() {
+  return render(<ChapterHarness />);
 }
 
 describe("barra de áudio compacta", () => {
@@ -141,5 +149,40 @@ describe("leitura local sem banner técnico", () => {
       false,
     );
     expect(container.textContent).not.toMatch(/TypeError: Load failed/);
+  });
+});
+
+describe("rolagem do capítulo", () => {
+  it("não reseta a rolagem quando pingPresence muda de identidade", () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo as typeof window.scrollTo;
+
+    const pingA = vi.fn(async () => {});
+    const { rerender } = render(<ChapterHarness pingPresence={pingA} />);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(pingA).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: "Marcar como lido e seguir" }),
+    ).toBeTruthy();
+
+    const pingB = vi.fn(async () => {});
+    rerender(<ChapterHarness pingPresence={pingB} />);
+
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Lucas 1" })).toBeTruthy();
+  });
+
+  it("volta ao topo só ao navegar para outro capítulo", async () => {
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo as typeof window.scrollTo;
+    const user = userEvent.setup();
+
+    render(<ChapterHarness />);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("link", { name: "Próximo →" }));
+
+    expect(screen.getByRole("heading", { name: "Lucas 2" })).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 });

@@ -45,7 +45,19 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { min-height: 100%; }
+html {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body, #root {
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+}
 body {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
@@ -63,6 +75,8 @@ a { color: inherit; text-decoration: none; }
   max-width: 720px;
   margin: 0 auto;
   min-height: 100dvh;
+  height: auto;
+  overflow: visible;
   padding: 16px 16px 96px;
 }
 
@@ -197,6 +211,8 @@ h2 { font-size: 1.2rem; margin: 0 0 12px; }
 .verse .n { color: var(--muted); font-family: system-ui, sans-serif; font-size: 0.85rem; padding-top: 4px; }
 
 .chapter-screen {
+  overflow: visible;
+  height: auto;
   padding-bottom: calc(var(--speech-h) + 12px);
 }
 .chapter-screen.speech-bar-collapsed {
