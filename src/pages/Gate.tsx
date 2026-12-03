@@ -1,6 +1,5 @@
 import { FormEvent, useState } from "react";
 import { unlockWithCode } from "../lib/coupleCode";
-import { resetSupabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 
 export function Gate() {
@@ -15,7 +14,6 @@ export function Gate() {
       setError("Código incorreto.");
       return;
     }
-    resetSupabase();
     setUnlocked(true);
   }
 

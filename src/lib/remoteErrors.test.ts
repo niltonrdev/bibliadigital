@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FirebaseNotConfiguredError } from "./firebase";
 import {
   backgroundSyncErrorMessage,
   isChapterReadingPath,
@@ -7,7 +8,7 @@ import {
   userActionErrorMessage,
 } from "./remoteErrors";
 
-describe("erros de rede/Supabase", () => {
+describe("erros de rede/Firebase", () => {
   it("reconhece TypeError: Load failed do Safari", () => {
     expect(isTechnicalOrNetworkError(new TypeError("Load failed"))).toBe(true);
     expect(isTechnicalOrNetworkError("TypeError: Load failed")).toBe(true);
@@ -37,6 +38,25 @@ describe("erros de rede/Supabase", () => {
     );
     expect(userActionErrorMessage("TypeError: Load failed")).not.toMatch(
       /TypeError|Load failed/i,
+    );
+  });
+
+  it("não promove Firebase offline ou falta de config a banner", () => {
+    const offline = Object.assign(
+      new Error("Failed to get document because the client is offline"),
+      { name: "FirebaseError", code: "unavailable" },
+    );
+    expect(isTechnicalOrNetworkError(offline)).toBe(true);
+    expect(backgroundSyncErrorMessage(offline)).toBeNull();
+    expect(backgroundSyncErrorMessage(new FirebaseNotConfiguredError())).toBeNull();
+    expect(
+      shouldShowGlobalSyncBanner(
+        "Não foi possível salvar agora. O Firebase ainda não está configurado.",
+        "/",
+      ),
+    ).toBe(false);
+    expect(userActionErrorMessage(new FirebaseNotConfiguredError())).toBe(
+      "Não foi possível salvar agora. O Firebase ainda não está configurado.",
     );
   });
 });
